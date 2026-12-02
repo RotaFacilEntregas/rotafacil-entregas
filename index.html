@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RotaFácil Entregas</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#10b981" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 600px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    h1 { font-size: 1.4rem; color: var(--accent); }
+    .badge { background: rgba(16, 185, 129, 0.15); color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    select, input, textarea {
+      width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; font-size: 0.95rem; margin-bottom: 10px;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      flex: 1; padding: 11px 14px; border: none; border-radius: 10px; font-weight: 700;
+      cursor: pointer; font-size: 0.9rem; transition: opacity 0.2s;
+    }
+    button:active { opacity: 0.85; }
+    .btn-primary { background: var(--accent); color: #052e16; }
+    .btn-secondary { background: #334155; color: #fff; }
+    .btn-waze { background: #38bdf8; color: #082f49; }
+    .btn-maps { background: #facc15; color: #422006; }
+    .stop-item {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .stop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .stop-title { font-weight: 700; font-size: 1rem; }
+    .stop-addr { color: var(--muted); font-size: 0.88rem; margin-bottom: 8px; }
+    .done { opacity: 0.5; text-decoration: line-through; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.9rem; }
+    .check-row input { width: auto; margin: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🚴 RotaFácil Entregas</h1>
+    <span class="badge" id="modeBadge">Bike Elétrica 32 km/h</span>
+  </header>
+
+  <div class="card">
+    <label for="transportMode">Modal de Entrega</label>
+    <select id="transportMode">
+      <option value="ebike" selected>🚴 Bike Elétrica (32 km/h)</option>
+      <option value="moto">🏍️ Moto</option>
+      <option value="car">🚗 Carro</option>
+      <option value="bike">🚲 Bicicleta Convencional</option>
+    </select>
+
+    <label for="homeAddress">Endereço Base / Retorno para Casa</label>
+    <input type="text" id="homeAddress" placeholder="Ex: Rua Exemplo, 100 - Barueri, SP" />
+
+    <div class="check-row">
+      <input type="checkbox" id="returnHome" checked />
+      <label for="returnHome" style="margin:0;">Incluir retorno para casa ao final da rota</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="bulkInput">Importar Lista do WhatsApp (Cliente - Endereço por linha)</label>
+    <textarea id="bulkInput" placeholder="Ex:&#10;João Silva - Av. Araguaia, 3023, Barueri&#10;Maria Souza - Rua da Prata, 450, Jandira"></textarea>
+    <div class="row">
+      <button class="btn-primary" onclick="importList()">📥 Importar &amp; Validar</button>
+      <button class="btn-secondary" onclick="clearAll()">🗑️ Limpar</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong>Paradas (<span id="count">0</span>)</strong>
+      <div class="row" style="flex:0 0 auto;">
+        <button class="btn-secondary" onclick="exportBackup()">⬇️ Exportar JSON</button>
+        <button class="btn-secondary" onclick="document.getElementById('importFile').click()">⬆️ Importar</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+      </div>
+    </div>
+    <div id="stopsList"></div>
+  </div>
+
+  <script>
+    let stops = JSON.parse(localStorage.getItem('rotafacil_stops') || '[]');
+    const modeSelect = document.getElementById('transportMode');
+    const homeInput = document.getElementById('homeAddress');
+    const returnCheck = document.getElementById('returnHome');
+
+    homeInput.value = localStorage.getItem('rotafacil_home') || '';
+    homeInput.addEventListener('change', () => localStorage.setItem('rotafacil_home', homeInput.value));
+
+    modeSelect.addEventListener('change', () => {
+      const labels = {
+        ebike: 'Bike Elétrica 32 km/h',
+        moto: 'Moto',
+        car: 'Carro',
+        bike: 'Bicicleta'
+      };
+      document.getElementById('modeBadge').textContent = labels[modeSelect.value];
+    });
+
+    function save() {
+      localStorage.setItem('rotafacil_stops', JSON.stringify(stops));
+      render();
+    }
+
+    function importList() {
+      const raw = document.getElementById('bulkInput').value.trim();
+      if (!raw) return;
+      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+      lines.forEach(line => {
+        const parts = line.split(/\s[-–:]\s/);
+        const name = parts.length > 1 ? parts[0].trim() : 'Cliente';
+        const address = parts.length > 1 ? parts.slice(1).join(' - ').trim() : line;
+        if (address.length >= 5) {
+          stops.push({ id: Date.now() + Math.random(), name, address, done: false });
+        }
+      });
+      document.getElementById('bulkInput').value = '';
+      save();
+    }
+
+    function toggleDone(id) {
+      stops = stops.map(s => s.id === id ? { ...s, done: !s.done } : s);
+      save();
+    }
+
+    function openNav(app, address) {
+      const q = encodeURIComponent(address);
+      const url = app === 'waze'
+        ? `https://waze.com/ul?q=${q}&navigate=yes`
+        : `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=${modeSelect.value === 'car' || modeSelect.value === 'moto' ? 'driving' : 'bicycling'}`;
+      window.open(url, '_blank');
+    }
+
+    function clearAll() {
+      if (confirm('Limpar todas as entregas?')) {
+        stops = [];
+        save();
+      }
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify({ home: homeInput.value, stops }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `rotafacil-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.home) {
+            homeInput.value = data.home;
+            localStorage.setItem('rotafacil_home', data.home);
+          }
+          if (Array.isArray(data.stops)) {
+            stops = data.stops;
+            save();
+          }
+        } catch {
+          alert('Arquivo JSON inválido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function render() {
+      const list = document.getElementById('stopsList');
+      document.getElementById('count').textContent = stops.length;
+      list.innerHTML = '';
+
+      stops.forEach((s, idx) => {
+        const div = document.createElement('div');
+        div.className = 'stop-item' + (s.done ? ' done' : '');
+        div.innerHTML = `
+          <div class="stop-header">
+            <span class="stop-title">#${idx + 1} • ${s.name}</span>
+            <button class="btn-secondary" style="flex:0 0 auto;padding:4px 10px;" onclick="toggleDone(${s.id})">${s.done ? '↩️' : '✅'}</button>
+          </div>
+          <div class="stop-addr">${s.address}</div>
+          <div class="row">
+            <button class="btn-waze" onclick="openNav('waze', '${s.address.replace(/'/g, "\\'")}')">Waze</button>
+            <button class="btn-maps" onclick="openNav('maps', '${s.address.replace(/'/g, "\\'")}')">Google Maps</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+
+      if (returnCheck.checked && homeInput.value.trim() && stops.length > 0) {
+        const homeDiv = document.createElement('div');
+        homeDiv.className = 'stop-item';
+        homeDiv.style.borderColor = '#10b981';
+        homeDiv.innerHTML = `
+          <div class="stop-header"><span class="stop-title">🏠 Retorno para Casa</span></div>
+          <div class="stop-addr">${homeInput.value}</div>
+          <div class="row">
+            <button class="btn-waze" onclick="openNav('waze', '${homeInput.value.replace(/'/g, "\\'")}')">Waze</button>
+            <button class="btn-maps" onclick="openNav('maps', '${homeInput.value.replace(/'/g, "\\'")}')">Google Maps</button>
+          </div>
+        `;
+        list.appendChild(homeDiv);
+      }
+    }
+
+    returnCheck.addEventListener('change', render);
+    render();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

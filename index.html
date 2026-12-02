@@ -4,231 +4,1580 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>RotaFácil Entregas</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#10b981" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RotaFácil" />
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --accent: #10b981;
-      --accent-dark: #059669;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
+    body { -webkit-tap-highlight-color: transparent; }
+    .pulse-pin { animation: pulseMarker 1.4s infinite; }
+    @keyframes pulseMarker {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1.08); box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 600px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    h1 { font-size: 1.4rem; color: var(--accent); }
-    .badge { background: rgba(16, 185, 129, 0.15); color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
-    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
-    select, input, textarea {
-      width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--border);
-      border-radius: 10px; padding: 10px; font-size: 0.95rem; margin-bottom: 10px;
-    }
-    textarea { min-height: 110px; resize: vertical; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    button {
-      flex: 1; padding: 11px 14px; border: none; border-radius: 10px; font-weight: 700;
-      cursor: pointer; font-size: 0.9rem; transition: opacity 0.2s;
-    }
-    button:active { opacity: 0.85; }
-    .btn-primary { background: var(--accent); color: #052e16; }
-    .btn-secondary { background: #334155; color: #fff; }
-    .btn-waze { background: #38bdf8; color: #082f49; }
-    .btn-maps { background: #facc15; color: #422006; }
-    .stop-item {
-      background: #0f172a; border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; margin-bottom: 10px;
-    }
-    .stop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-    .stop-title { font-weight: 700; font-size: 1rem; }
-    .stop-addr { color: var(--muted); font-size: 0.88rem; margin-bottom: 8px; }
-    .done { opacity: 0.5; text-decoration: line-through; }
-    .check-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.9rem; }
-    .check-row input { width: auto; margin: 0; }
   </style>
 </head>
-<body>
-  <header>
-    <h1>🚴 RotaFácil Entregas</h1>
-    <span class="badge" id="modeBadge">Bike Elétrica 32 km/h</span>
-  </header>
-
-  <div class="card">
-    <label for="transportMode">Modal de Entrega</label>
-    <select id="transportMode">
-      <option value="ebike" selected>🚴 Bike Elétrica (32 km/h)</option>
-      <option value="moto">🏍️ Moto</option>
-      <option value="car">🚗 Carro</option>
-      <option value="bike">🚲 Bicicleta Convencional</option>
-    </select>
-
-    <label for="homeAddress">Endereço Base / Retorno para Casa</label>
-    <input type="text" id="homeAddress" placeholder="Ex: Rua Exemplo, 100 - Barueri, SP" />
-
-    <div class="check-row">
-      <input type="checkbox" id="returnHome" checked />
-      <label for="returnHome" style="margin:0;">Incluir retorno para casa ao final da rota</label>
-    </div>
-  </div>
-
-  <div class="card">
-    <label for="bulkInput">Importar Lista do WhatsApp (Cliente - Endereço por linha)</label>
-    <textarea id="bulkInput" placeholder="Ex:&#10;João Silva - Av. Araguaia, 3023, Barueri&#10;Maria Souza - Rua da Prata, 450, Jandira"></textarea>
-    <div class="row">
-      <button class="btn-primary" onclick="importList()">📥 Importar &amp; Validar</button>
-      <button class="btn-secondary" onclick="clearAll()">🗑️ Limpar</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <strong>Paradas (<span id="count">0</span>)</strong>
-      <div class="row" style="flex:0 0 auto;">
-        <button class="btn-secondary" onclick="exportBackup()">⬇️ Exportar JSON</button>
-        <button class="btn-secondary" onclick="document.getElementById('importFile').click()">⬆️ Importar</button>
-        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-28">
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold tracking-tight text-white">RotaFácil Entregas</h1>
+          <button id="subStatusPill" type="button" onclick="openSubscriptionModal()" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="subStatusPillText">7 dias grátis</span>
+          </button>
+        </div>
+        <p class="text-xs text-slate-400">Itinerário inteligente para entregas rápidas</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnInstallPwa" type="button" onclick="installPWA()" class="hidden text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
+          Instalar App
+        </button>
+        <button id="btnExemploSP" type="button" onclick="loadExampleSP()" class="text-xs font-semibold px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer">
+          Exemplo SP
+        </button>
       </div>
     </div>
-    <div id="stopsList"></div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+    <div id="feedbackBanner" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium border"></div>
+
+    <section class="grid grid-cols-3 gap-2.5">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Paradas</div>
+        <div id="kpiStops" class="text-xl font-bold text-white mt-0.5">0</div>
+        <div id="kpiPendingSub" class="text-[11px] text-slate-400">0 pendentes</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Distância Total</div>
+        <div id="kpiDistance" class="text-xl font-bold text-emerald-400 mt-0.5">0,0 km</div>
+        <div class="text-[11px] text-slate-400">Ida + volta casa</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Tempo Est.</div>
+        <div id="kpiTime" class="text-xl font-bold text-sky-400 mt-0.5">0 min</div>
+        <div id="kpiVehicleSub" class="text-[11px] text-slate-400 truncate">Bike Elétrica 32 km/h</div>
+      </div>
+    </section>
+
+    <section id="activeRoutePanel" class="hidden bg-gradient-to-br from-emerald-950/90 via-slate-900 to-slate-900 border border-emerald-500/40 rounded-2xl p-4 shadow-lg space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <span id="activeRouteBadge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+          Rota em Andamento
+        </span>
+        <button type="button" onclick="stopRoute()" class="text-xs text-slate-300 hover:text-white underline cursor-pointer">
+          Pausar rota
+        </button>
+      </div>
+      <div id="activeRouteContent" class="space-y-3"></div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-white">Meio de Transporte</h2>
+        <span id="vehicleSpeedInfo" class="text-xs text-emerald-400 font-medium">Média urbana ~25 km/h</span>
+      </div>
+      <div id="vehicleGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button type="button" data-vehicle="ebike32" onclick="selectVehicle('ebike32')" class="vehicle-btn flex flex-col items-start p-2.5 rounded-xl border text-left transition cursor-pointer">
+          <span class="text-sm font-semibold">⚡ Bike Elétrica</span>
+          <span class="text-[11px] opacity-80">32 km/h</span>
+        </button>
+        <button type="button" data-vehicle="bike" onclick="selectVehicle('bike')" class="vehicle-btn flex flex-col items-start p-2.5 rounded-xl border text-left transition cursor-pointer">
+          <span class="text-sm font-semibold">🚲 Bike Comum</span>
+          <span class="text-[11px] opacity-80">Pedal urbano</span>
+        </button>
+        <button type="button" data-vehicle="moto" onclick="selectVehicle('moto')" class="vehicle-btn flex flex-col items-start p-2.5 rounded-xl border text-left transition cursor-pointer">
+          <span class="text-sm font-semibold">🏍️ Moto</span>
+          <span class="text-[11px] opacity-80">Ágil no trânsito</span>
+        </button>
+        <button type="button" data-vehicle="car" onclick="selectVehicle('car')" class="vehicle-btn flex flex-col items-start p-2.5 rounded-xl border text-left transition cursor-pointer">
+          <span class="text-sm font-semibold">🚗 Carro</span>
+          <span class="text-[11px] opacity-80">Rotas gerais</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-white">Saída e Endereço Final (Volta para Casa)</h2>
+        <button type="button" onclick="optimizeRoute(true)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition cursor-pointer">
+          Otimizar Rota
+        </button>
+      </div>
+
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-sky-300">Ponto de Partida</span>
+          <button type="button" onclick="useGPSFor('origin')" class="text-xs px-2.5 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 cursor-pointer">
+            Usar GPS
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="originStreetOrCep" type="text" placeholder="Rua, Av. ou CEP" class="sm:col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" onblur="lookupCepIfMatches('origin')" />
+          <input id="originNumber" type="text" placeholder="Nº" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+        </div>
+        <div class="flex gap-2">
+          <input id="originCity" type="text" placeholder="Cidade (ex.: Barueri - SP)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+          <button type="button" onclick="saveOrigin()" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer">
+            Salvar Partida
+          </button>
+        </div>
+        <p id="originDisplay" class="text-xs text-slate-400 truncate">Partida atual não definida</p>
+      </div>
+
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer">
+            <input id="homeEnabled" type="checkbox" onchange="toggleHomeEnabled()" class="rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500" />
+            Endereço Final (Volta para Casa)
+          </label>
+          <button type="button" onclick="useGPSFor('home')" class="text-xs px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 cursor-pointer">
+            Usar GPS
+          </button>
+        </div>
+        <div id="homeFields" class="space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="homeStreetOrCep" type="text" placeholder="Rua, Av. ou CEP de casa" class="sm:col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" onblur="lookupCepIfMatches('home')" />
+            <input id="homeNumber" type="text" placeholder="Nº" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div class="flex gap-2">
+            <input id="homeCity" type="text" placeholder="Cidade (ex.: Barueri - SP)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+            <button type="button" onclick="saveHome()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer">
+              Salvar Casa
+            </button>
+          </div>
+        </div>
+        <p id="homeDisplay" class="text-xs text-slate-400 truncate">Volta para casa desativada</p>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-sm font-semibold text-white">Adicionar Entrega</h2>
+        <button type="button" onclick="pasteWhatsAppList()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition cursor-pointer">
+          Colar Lista WhatsApp
+        </button>
+      </div>
+
+      <form id="addStopForm" onsubmit="handleAddStop(event)" class="space-y-2.5">
+        <div>
+          <label for="clientName" class="block text-xs text-slate-300 mb-1">Dois primeiros nomes do cliente</label>
+          <input id="clientName" type="text" placeholder="Ex.: Ana Paula ou João Pedro" oninput="validateClientNameInput()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+          <p id="clientNameError" class="hidden text-xs font-semibold text-rose-400 mt-1">Digite o nome correto</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="sm:col-span-2 relative">
+            <label for="stopAddress" class="block text-xs text-slate-300 mb-1">Rua, Av. ou CEP</label>
+            <input id="stopAddress" type="text" autocomplete="off" placeholder="Digite Rua, Av. ou 8 dígitos do CEP" oninput="handleAddressInput()" onblur="setTimeout(hideSuggestions, 180)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+            <div id="addressSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-900 border border-slate-700 rounded-xl shadow-xl max-h-48 overflow-y-auto"></div>
+          </div>
+          <div>
+            <label for="stopNumber" class="block text-xs text-slate-300 mb-1">Número</label>
+            <input id="stopNumber" type="text" placeholder="Ex.: 120 ou S/N" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+          <div class="sm:col-span-2">
+            <label for="stopCity" class="block text-xs text-slate-300 mb-1">Cidade</label>
+            <input id="stopCity" type="text" placeholder="Ex.: Barueri - SP" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+          </div>
+          <button id="btnAddStop" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 font-semibold text-sm text-white transition cursor-pointer">
+            + Adicionar
+          </button>
+        </div>
+      </form>
+
+      <div id="whatsappBox" class="hidden pt-2 border-t border-slate-800 space-y-2">
+        <label for="whatsappTextarea" class="block text-xs text-slate-300">Cole aqui a mensagem ou lista do WhatsApp (ex.: <code>Ana Paula - Av. Brigadeiro Faria Lima, 450 - Barueri</code>)</label>
+        <textarea id="whatsappTextarea" rows="4" placeholder="Cole sua lista aqui..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"></textarea>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="toggleWhatsappBox(false)" class="px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white cursor-pointer">
+            Cancelar
+          </button>
+          <button type="button" onclick="importFromTextarea()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">
+            Importar Entregas
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-white">Mapa da Rota</h2>
+        <button type="button" onclick="toggleMap()" class="text-xs text-sky-400 hover:text-sky-300 cursor-pointer">
+          <span id="toggleMapLabel">Ocultar mapa</span>
+        </button>
+      </div>
+      <div id="mapContainer" class="relative w-full h-60 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+        <div id="leafletMap" class="w-full h-full z-10"></div>
+        <div id="offlineMapFallback" class="hidden w-full h-full flex flex-col items-center justify-center p-4 text-center bg-slate-950">
+          <p class="text-xs font-semibold text-slate-200">Mapa offline ativo</p>
+          <p class="text-[11px] text-slate-400 mt-1">Os endereços, coordenadas e links de Waze/Maps continuam salvos no aparelho.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-sm font-semibold text-white">Itinerário de Entregas</h2>
+        <button type="button" onclick="clearAllStops()" class="text-xs text-rose-400 hover:text-rose-300 cursor-pointer">
+          Limpar tudo
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="exportListJson()" class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 transition cursor-pointer">
+          Exportar Lista
+        </button>
+        <button type="button" onclick="triggerImportJson()" class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 transition cursor-pointer">
+          Importar Lista
+        </button>
+        <button type="button" onclick="copyListSummary()" class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 transition cursor-pointer">
+          Copiar Lista
+        </button>
+        <input id="importJsonInput" type="file" accept=".json,.txt,application/json,text/plain" onchange="handleImportJson(event)" class="hidden" />
+      </div>
+
+      <div id="stopsList" class="space-y-2.5"></div>
+      <div id="homeReturnCard" class="hidden"></div>
+    </section>
+  </main>
+
+  <div id="bottomStartBar" class="fixed bottom-0 left-0 right-0 z-30 bg-slate-950/95 backdrop-blur border-t border-slate-800 p-3">
+    <div class="max-w-3xl mx-auto">
+      <button type="button" onclick="startRoute()" class="w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-bold text-base shadow-lg transition cursor-pointer">
+        Iniciar Rota
+      </button>
+    </div>
   </div>
 
   <script>
-    let stops = JSON.parse(localStorage.getItem('rotafacil_stops') || '[]');
-    const modeSelect = document.getElementById('transportMode');
-    const homeInput = document.getElementById('homeAddress');
-    const returnCheck = document.getElementById('returnHome');
+    const STORAGE_KEY = 'rotafacil_entregas_state_v1';
+    const SUB_STORAGE_KEY = 'rotafacil_subscription_v1';
 
-    homeInput.value = localStorage.getItem('rotafacil_home') || '';
-    homeInput.addEventListener('change', () => localStorage.setItem('rotafacil_home', homeInput.value));
+    // Configure aqui quando conectar seu checkout (Mercado Pago / Asaas / Stripe) e sua API/Supabase:
+    const BILLING_CONFIG = {
+      priceBRL: 9.90,
+      trialDays: 7,
+      checkoutUrl: '', // Ex.: 'https://mpago.la/seu-link-9-90' ou URL da sua função de checkout Pix
+      verifyEndpoint: '' // Ex.: 'https://seu-projeto.supabase.co/functions/v1/check-subscription'
+    };
 
-    modeSelect.addEventListener('change', () => {
-      const labels = {
-        ebike: 'Bike Elétrica 32 km/h',
-        moto: 'Moto',
-        car: 'Carro',
-        bike: 'Bicicleta'
-      };
-      document.getElementById('modeBadge').textContent = labels[modeSelect.value];
+    const VEHICLES = {
+      ebike32: { label: '⚡ Bike Elétrica 32 km/h', short: 'Bike Elétrica 32 km/h', speedKmh: 25, stopMinutes: 3, gmapsMode: 'bicycling' },
+      bike:    { label: '🚲 Bike Comum',             short: 'Bike Comum',             speedKmh: 16, stopMinutes: 3, gmapsMode: 'bicycling' },
+      moto:    { label: '🏍️ Moto',                   short: 'Moto',                   speedKmh: 35, stopMinutes: 3, gmapsMode: 'two-wheeler' },
+      car:     { label: '🚗 Carro',                  short: 'Carro',                  speedKmh: 27, stopMinutes: 5, gmapsMode: 'driving' }
+    };
+
+    let state = {
+      vehicle: 'ebike32',
+      origin: { street: 'Alameda Araguaia', number: '3023', city: 'Barueri - SP', lat: -23.5015, lng: -46.8496 },
+      home: { enabled: true, street: 'Rua Deputado Emílio Carlos', number: '210', city: 'Barueri - SP', lat: -23.5122, lng: -46.8764 },
+      lastCity: 'Barueri - SP',
+      routeStarted: false,
+      currentStopId: null,
+      mapVisible: true,
+      stops: []
+    };
+
+    let map = null;
+    let mapLayers = null;
+    let deferredInstallPrompt = null;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btnInstallPwa');
+      if (btn) btn.classList.remove('hidden');
     });
 
-    function save() {
-      localStorage.setItem('rotafacil_stops', JSON.stringify(stops));
-      render();
+    async function installPWA() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('btnInstallPwa').classList.add('hidden');
     }
 
-    function importList() {
-      const raw = document.getElementById('bulkInput').value.trim();
-      if (!raw) return;
-      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-      lines.forEach(line => {
-        const parts = line.split(/\s[-–:]\s/);
-        const name = parts.length > 1 ? parts[0].trim() : 'Cliente';
-        const address = parts.length > 1 ? parts.slice(1).join(' - ').trim() : line;
-        if (address.length >= 5) {
-          stops.push({ id: Date.now() + Math.random(), name, address, done: false });
+    function showBanner(msg, type = 'info') {
+      const el = document.getElementById('feedbackBanner');
+      el.classList.remove('hidden', 'bg-emerald-950/80', 'border-emerald-500/40', 'text-emerald-200', 'bg-rose-950/80', 'border-rose-500/40', 'text-rose-200', 'bg-sky-950/80', 'border-sky-500/40', 'text-sky-200');
+      if (type === 'error') {
+        el.classList.add('bg-rose-950/80', 'border-rose-500/40', 'text-rose-200');
+      } else if (type === 'success') {
+        el.classList.add('bg-emerald-950/80', 'border-emerald-500/40', 'text-emerald-200');
+      } else {
+        el.classList.add('bg-sky-950/80', 'border-sky-500/40', 'text-sky-200');
+      }
+      el.textContent = msg;
+      clearTimeout(showBanner._timer);
+      showBanner._timer = setTimeout(() => { el.classList.add('hidden'); }, 4500);
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          state = {
+            ...state,
+            ...parsed,
+            origin: { ...state.origin, ...(parsed.origin || {}) },
+            home: { ...state.home, ...(parsed.home || {}) },
+            stops: Array.isArray(parsed.stops) ? parsed.stops : []
+          };
+          return true;
         }
-      });
-      document.getElementById('bulkInput').value = '';
-      save();
+      } catch (e) {}
+      return false;
     }
 
-    function toggleDone(id) {
-      stops = stops.map(s => s.id === id ? { ...s, done: !s.done } : s);
-      save();
+    function formatTwoFirstNames(raw) {
+      const cleaned = String(raw || '').replace(/[*_~`]+/g, ' ').trim();
+      const parts = cleaned.split(/\s+/).filter(Boolean);
+      return parts.slice(0, 2).join(' ');
     }
 
-    function openNav(app, address) {
-      const q = encodeURIComponent(address);
-      const url = app === 'waze'
-        ? `https://waze.com/ul?q=${q}&navigate=yes`
-        : `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=${modeSelect.value === 'car' || modeSelect.value === 'moto' ? 'driving' : 'bicycling'}`;
-      window.open(url, '_blank');
+    function isInvalidClientName(raw) {
+      const val = String(raw || '').trim();
+      if (!val) return false;
+      if (/^(rua|r\.|av|av\.|avenida|estrada|est\.|travessa|tv\.|alameda|al\.|rodovia|rod\.|praça|praca|pça|cep)\b/i.test(val)) {
+        return true;
+      }
+      return false;
     }
 
-    function clearAll() {
-      if (confirm('Limpar todas as entregas?')) {
-        stops = [];
-        save();
+    function validateClientNameInput() {
+      const input = document.getElementById('clientName');
+      const err = document.getElementById('clientNameError');
+      const val = input.value.trim();
+      if (!val) {
+        input.classList.remove('border-rose-500');
+        err.classList.add('hidden');
+        return true;
+      }
+      if (isInvalidClientName(val)) {
+        input.classList.add('border-rose-500');
+        err.classList.remove('hidden');
+        return false;
+      }
+      input.classList.remove('border-rose-500');
+      err.classList.add('hidden');
+      return true;
+    }
+
+    function formatAddressText(street, number, city) {
+      const s = (street || '').trim();
+      const n = (number || 'S/N').trim() || 'S/N';
+      const c = (city || '').trim();
+      if (s && c) return `${s}, ${n} - ${c}`;
+      if (s) return `${s}, ${n}`;
+      return c || 'Endereço não informado';
+    }
+
+    function buildWazeUrl(addressText, lat, lng) {
+      const query = encodeURIComponent(addressText);
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        return `https://waze.com/ul?ll=${lat},${lng}&q=${query}&navigate=yes`;
+      }
+      return `https://waze.com/ul?q=${query}&navigate=yes`;
+    }
+
+    function buildGoogleMapsUrl(addressText) {
+      const mode = (VEHICLES[state.vehicle] || VEHICLES.ebike32).gmapsMode;
+      const dest = encodeURIComponent(addressText);
+      return `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=${mode}`;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      if ([lat1, lon1, lat2, lon2].some(v => typeof v !== 'number' || Number.isNaN(v))) return 2.2;
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.max(0.2, R * c * 1.25);
+    }
+
+    function computeRouteMetrics() {
+      const veh = VEHICLES[state.vehicle] || VEHICLES.ebike32;
+      const activeStops = state.stops.filter(s => s.status !== 'delivered');
+      const calcStops = activeStops.length > 0 ? activeStops : state.stops;
+      let prevLat = state.origin.lat;
+      let prevLng = state.origin.lng;
+      let totalKm = 0;
+
+      for (const s of calcStops) {
+        const legKm = haversineKm(prevLat, prevLng, s.lat, s.lng);
+        s._legKm = legKm;
+        totalKm += legKm;
+        if (typeof s.lat === 'number' && typeof s.lng === 'number') {
+          prevLat = s.lat;
+          prevLng = s.lng;
+        }
+      }
+      if (state.home.enabled && calcStops.length > 0) {
+        totalKm += haversineKm(prevLat, prevLng, state.home.lat, state.home.lng);
+      }
+      const travelMinutes = (totalKm / veh.speedKmh) * 60;
+      const stopMinutes = calcStops.length * veh.stopMinutes;
+      const totalMinutes = Math.round(travelMinutes + stopMinutes);
+      return {
+        totalStops: state.stops.length,
+        pendingCount: activeStops.length,
+        totalKm,
+        totalMinutes,
+        totalHours: totalMinutes / 60
+      };
+    }
+
+    function optimizeRoute(showToast = false) {
+      const pending = state.stops.filter(s => s.status === 'pending');
+      const done = state.stops.filter(s => s.status !== 'pending');
+      const hasHome = !!(state.home && state.home.enabled && typeof state.home.lat === 'number' && typeof state.home.lng === 'number');
+
+      if (pending.length > 1) {
+        let lastStop = null;
+        const pool = [...pending];
+
+        if (hasHome) {
+          // Pick the pending stop closest to "Volta para Casa" to be the final delivery
+          pool.sort((a, b) => haversineKm(a.lat, a.lng, state.home.lat, state.home.lng) - haversineKm(b.lat, b.lng, state.home.lat, state.home.lng));
+          lastStop = pool.shift();
+        }
+
+        let curLat = state.origin.lat;
+        let curLng = state.origin.lng;
+        const remaining = [...pool];
+        const ordered = [];
+
+        while (remaining.length > 0) {
+          remaining.sort((a, b) => {
+            const da = haversineKm(curLat, curLng, a.lat, a.lng);
+            const db = haversineKm(curLat, curLng, b.lat, b.lng);
+            if (lastStop && typeof lastStop.lat === 'number' && typeof lastStop.lng === 'number') {
+              const la = haversineKm(a.lat, a.lng, lastStop.lat, lastStop.lng);
+              const lb = haversineKm(b.lat, b.lng, lastStop.lat, lastStop.lng);
+              return (da + la * 0.2) - (db + lb * 0.2);
+            }
+            return da - db;
+          });
+          const next = remaining.shift();
+          ordered.push(next);
+          if (typeof next.lat === 'number' && typeof next.lng === 'number') {
+            curLat = next.lat;
+            curLng = next.lng;
+          }
+        }
+
+        if (lastStop) {
+          ordered.push(lastStop);
+        }
+
+        state.stops = [...ordered, ...done];
+      }
+      saveState();
+      renderAll();
+      if (showToast) showBanner('Rota otimizada: última entrega mais próxima de casa!', 'success');
+    }
+
+    function selectVehicle(vKey) {
+      if (!VEHICLES[vKey]) return;
+      state.vehicle = vKey;
+      saveState();
+      renderAll();
+    }
+
+    async function lookupCepIfMatches(target) {
+      const inputId = target === 'origin' ? 'originStreetOrCep' : target === 'home' ? 'homeStreetOrCep' : 'stopAddress';
+      const cityId = target === 'origin' ? 'originCity' : target === 'home' ? 'homeCity' : 'stopCity';
+      const inputEl = document.getElementById(inputId);
+      const cityEl = document.getElementById(cityId);
+      const digits = (inputEl.value || '').replace(/\D/g, '');
+      if (digits.length !== 8) return;
+
+      try {
+        const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+        if (res.ok) {
+          const data = await res.json();
+          if (!data.erro) {
+            if (data.logradouro) inputEl.value = data.logradouro;
+            if (data.localidade) {
+              const cityStr = data.uf ? `${data.localidade} - ${data.uf}` : data.localidade;
+              cityEl.value = cityStr;
+              state.lastCity = cityStr;
+            }
+            saveState();
+            return;
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const res2 = await fetch(`https://brasilapi.com.br/api/cep/v1/${digits}`);
+        if (res2.ok) {
+          const d2 = await res2.json();
+          if (d2.street) inputEl.value = d2.street;
+          if (d2.city) {
+            const cityStr = d2.state ? `${d2.city} - ${d2.state}` : d2.city;
+            cityEl.value = cityStr;
+            state.lastCity = cityStr;
+          }
+          saveState();
+        }
+      } catch (e) {}
+    }
+
+    let suggestTimer = null;
+    function handleAddressInput() {
+      const val = document.getElementById('stopAddress').value.trim();
+      const digits = val.replace(/\D/g, '');
+      if (digits.length === 8 && /^\d[\d\s-]{6,9}\d$/.test(val)) {
+        lookupCepIfMatches('stop');
+        hideSuggestions();
+        return;
+      }
+      clearTimeout(suggestTimer);
+      if (val.length < 3) { hideSuggestions(); return; }
+      suggestTimer = setTimeout(async () => {
+        const city = document.getElementById('stopCity').value.trim() || state.lastCity || 'São Paulo';
+        try {
+          const q = encodeURIComponent(`${val}, ${city}, Brasil`);
+          const res = await fetch(`https://photon.komoot.io/api/?q=${q}&limit=5`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const box = document.getElementById('addressSuggestions');
+          const feats = (data.features || []).filter(f => f.properties && (f.properties.name || f.properties.street));
+          if (!feats.length) { hideSuggestions(); return; }
+          box.innerHTML = feats.map(f => {
+            const p = f.properties;
+            const street = (p.street || p.name || '').replace(/"/g, '&quot;');
+            const cityFound = (p.city || p.town || p.municipality || city).replace(/"/g, '&quot;');
+            const label = `${p.name || p.street || ''}${p.district ? ' - ' + p.district : ''}${cityFound ? ', ' + cityFound : ''}`;
+            return `<button type="button" onclick="applySuggestion('${street}', '${cityFound}')" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 border-b border-slate-800/70 last:border-0 cursor-pointer">${label}</button>`;
+          }).join('');
+          box.classList.remove('hidden');
+        } catch (e) {}
+      }, 280);
+    }
+
+    function applySuggestion(street, city) {
+      if (street) document.getElementById('stopAddress').value = street;
+      if (city) { document.getElementById('stopCity').value = city; state.lastCity = city; }
+      hideSuggestions();
+      document.getElementById('stopNumber').focus();
+    }
+
+    function hideSuggestions() { document.getElementById('addressSuggestions').classList.add('hidden'); }
+
+    async function geocodeAddress(street, number, city) {
+      const fullQuery = encodeURIComponent(`${street}, ${number && number !== 'S/N' ? number + ', ' : ''}${city || ''}, Brasil`);
+      try {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 3000);
+        const res = await fetch(`https://photon.komoot.io/api/?q=${fullQuery}&limit=1`, { signal: controller.signal });
+        clearTimeout(tid);
+        if (res.ok) {
+          const d = await res.json();
+          if (d.features && d.features.length > 0 && d.features[0].geometry) {
+            const [lng, lat] = d.features[0].geometry.coordinates;
+            return { lat, lng };
+          }
+        }
+      } catch (e) {}
+      const baseLat = typeof state.origin.lat === 'number' ? state.origin.lat : -23.5015;
+      const baseLng = typeof state.origin.lng === 'number' ? state.origin.lng : -46.8496;
+      const seed = (street + (number || '') + (city || '')).split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      return {
+        lat: baseLat + (((seed % 100) - 50) / 1000) * 0.6,
+        lng: baseLng + ((((seed * 7) % 100) - 50) / 1000) * 0.6
+      };
+    }
+
+    async function handleAddStop(e) {
+      if (e) e.preventDefault();
+      const nameInput = document.getElementById('clientName');
+      const streetInput = document.getElementById('stopAddress');
+      const numInput = document.getElementById('stopNumber');
+      const cityInput = document.getElementById('stopCity');
+      const btnAdd = document.getElementById('btnAddStop');
+
+      if (!validateClientNameInput()) {
+        nameInput.focus();
+        document.getElementById('clientNameError').classList.remove('hidden');
+        showBanner('Digite o nome do cliente (não o endereço) no primeiro campo.', 'error');
+        return;
+      }
+
+      let rawStreet = streetInput.value.trim();
+      if (!rawStreet) {
+        showBanner('Informe a Rua, Av. ou CEP da entrega.', 'error');
+        streetInput.focus();
+        return;
+      }
+
+      if (btnAdd) {
+        btnAdd.disabled = true;
+        btnAdd.textContent = 'Adicionando...';
+      }
+
+      try {
+        const cepDigits = rawStreet.replace(/\D/g, '');
+        if (cepDigits.length === 8 && /^\d[\d\s-]{6,9}\d$/.test(rawStreet)) {
+          await lookupCepIfMatches('stop');
+          rawStreet = streetInput.value.trim();
+        }
+
+        let street = rawStreet;
+        let number = numInput.value.trim();
+
+        if (!number) {
+          const inlineNum = street.match(/,\s*([0-9]+[A-Za-z0-9/-]*|s\/n|sn)\s*$/i) || street.match(/\b(?:nº|n\.|num(?:ero)?)\s*([0-9]+[A-Za-z0-9/-]*|s\/n|sn)\s*$/i);
+          if (inlineNum) {
+            number = inlineNum[1].toUpperCase() === 'SN' ? 'S/N' : inlineNum[1].trim();
+            street = street.slice(0, inlineNum.index).replace(/,\s*$/, '').trim();
+          } else {
+            number = 'S/N';
+          }
+        }
+
+        const clientName = formatTwoFirstNames(nameInput.value) || `Cliente ${state.stops.length + 1}`;
+        const city = cityInput.value.trim() || state.lastCity || 'Barueri - SP';
+
+        state.lastCity = city;
+        const coords = await geocodeAddress(street, number, city);
+
+        state.stops.push({
+          id: 'stop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          clientName, street, number, city,
+          lat: coords.lat, lng: coords.lng, status: 'pending'
+        });
+
+        nameInput.value = '';
+        streetInput.value = '';
+        numInput.value = '';
+        cityInput.value = city;
+
+        optimizeRoute(false);
+        showBanner(`Entrega de ${clientName} adicionada!`, 'success');
+      } finally {
+        if (btnAdd) {
+          btnAdd.disabled = false;
+          btnAdd.textContent = '+ Adicionar';
+        }
       }
     }
 
-    function exportBackup() {
-      const blob = new Blob([JSON.stringify({ home: homeInput.value, stops }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `rotafacil-backup-${new Date().toISOString().slice(0,10)}.json`;
-      a.click();
+    function useGPSFor(target) {
+      if (!navigator.geolocation) { showBanner('GPS não disponível neste dispositivo.', 'error'); return; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          if (target === 'origin') {
+            state.origin = { street: 'Localização GPS atual', number: '', city: state.lastCity || '', lat, lng };
+            showBanner('Ponto de partida atualizado com o GPS!', 'success');
+          } else {
+            state.home = { ...state.home, enabled: true, street: 'Localização GPS (Casa)', number: '', city: state.lastCity || '', lat, lng };
+            showBanner('Endereço final (Volta para Casa) definido via GPS!', 'success');
+          }
+          saveState();
+          renderAll();
+        },
+        () => showBanner('Não foi possível obter a localização GPS.', 'error'),
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
     }
 
-    function importBackup(event) {
-      const file = event.target.files[0];
+    async function saveOrigin() {
+      const street = document.getElementById('originStreetOrCep').value.trim();
+      const number = document.getElementById('originNumber').value.trim() || 'S/N';
+      const city = document.getElementById('originCity').value.trim() || state.lastCity || 'Barueri - SP';
+      if (!street) { showBanner('Digite a Rua, Av. ou CEP de partida.', 'error'); return; }
+      const coords = await geocodeAddress(street, number, city);
+      state.origin = { street, number, city, lat: coords.lat, lng: coords.lng };
+      state.lastCity = city;
+      saveState();
+      renderAll();
+      showBanner('Ponto de partida salvo!', 'success');
+    }
+
+    function toggleHomeEnabled() {
+      state.home.enabled = document.getElementById('homeEnabled').checked;
+      saveState();
+      renderAll();
+    }
+
+    async function saveHome() {
+      const street = document.getElementById('homeStreetOrCep').value.trim();
+      const number = document.getElementById('homeNumber').value.trim() || 'S/N';
+      const city = document.getElementById('homeCity').value.trim() || state.lastCity || 'Barueri - SP';
+      if (!street) { showBanner('Digite a Rua, Av. ou CEP para volta para casa.', 'error'); return; }
+      const coords = await geocodeAddress(street, number, city);
+      state.home = { enabled: true, street, number, city, lat: coords.lat, lng: coords.lng };
+      state.lastCity = city;
+      saveState();
+      renderAll();
+      showBanner('Endereço final (Volta para Casa) salvo!', 'success');
+    }
+
+    function toggleWhatsappBox(forceState) {
+      const box = document.getElementById('whatsappBox');
+      if (typeof forceState === 'boolean') box.classList.toggle('hidden', !forceState);
+      else box.classList.toggle('hidden');
+    }
+
+    async function pasteWhatsAppList() {
+      const box = document.getElementById('whatsappBox');
+      const ta = document.getElementById('whatsappTextarea');
+      if (box && !box.classList.contains('hidden') && ta && ta.value.trim()) {
+        await importFromTextarea();
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        try {
+          const text = await navigator.clipboard.readText();
+          if (text && text.trim()) {
+            toggleWhatsappBox(true);
+            ta.value = text.trim();
+            await importFromTextarea();
+            return;
+          }
+        } catch (e) {}
+      }
+      toggleWhatsappBox(true);
+      ta.focus();
+      showBanner('Cole a lista do WhatsApp no campo abaixo e clique em "Importar Entregas".', 'info');
+    }
+
+    function isNonStopHeaderOrFooter(line) {
+      const t = String(line || '').trim();
+      if (!t) return true;
+      if (/^(roteiro|lista de entregas|entregas do dia|rota do dia|resumo|obs(?:ervação|ervacoes)?|total|boa rota|bom trabalho|fim da lista|volta pra casa|volta para casa)\b/i.test(t)) {
+        return true;
+      }
+      const hasAddressCue = /(?:\b(?:rua|r\.|av|av\.|avenida|estrada|est\.|travessa|tv\.|alameda|al\.|rodovia|rod\.|praça|praca|pça|viela|beco|largo|jardim|jd\.|vila|vl\.|parque|pq\.|residencial|res\.|condomínio|condominio|cond\.|cep)\b|,\s*\d+|\b(?:nº|n\.|num(?:ero)?)\s*\d+|\d{5}-?\d{3})/i.test(t);
+      const hasSeparator = /[-–—|:]|->/.test(t);
+      if (!hasAddressCue && !hasSeparator && !/^\d+\s*[.)-]/.test(t)) {
+        const words = t.split(/\s+/).filter(Boolean);
+        if (words.length <= 5) return true;
+      }
+      return false;
+    }
+
+    function splitIntoDeliveryEntries(rawText) {
+      const rawLines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const entries = [];
+
+      for (let i = 0; i < rawLines.length; i++) {
+        let line = rawLines[i]
+          .replace(/[*_~`]+/g, ' ')
+          .replace(/^[\p{So}\p{Sk}\p{Sm}\p{Sc}•▪▸►◆★☆]+/gu, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!line) continue;
+        if (/^(?:ve[ií]culo|bicicleta\s+el[eé]trica|bike\s+el[eé]trica|partida|ponto\s+de\s+partida|sa[ií]da|volta\s+pr[aá]\s+casa|volta\s+para\s+casa|destino\s+final|fim\s+da\s+rota)\b/i.test(line) && !/\b(?:rua|r\.|av|av\.|avenida|estrada|est\.|travessa|tv\.|alameda|al\.|rodovia|rod\.|praça|praca|pça)\b/i.test(line)) {
+          continue;
+        }
+
+        if (isNonStopHeaderOrFooter(line)) {
+          continue;
+        }
+
+        const isExplicitNumberedItem = /^\d{1,3}\s*[.)-]\s+/.test(line);
+        const hasAddressCue = /(?:\b(?:rua|r\.|av|av\.|avenida|estrada|est\.|travessa|tv\.|alameda|al\.|rodovia|rod\.|praça|praca|pça|viela|beco|largo|jardim|jd\.|vila|vl\.|parque|pq\.|residencial|res\.|condomínio|condominio|cond\.|cep)\b|,\s*\d+|\b(?:nº|n\.|num(?:ero)?)\s*\d+|\d{5}-?\d{3})/i.test(line);
+        const hasNameAddrSep = /^[^–—|\n:]{2,45}?\s*(?:[-–—|:]|->)\s*.+$/.test(line);
+
+        const isComplementOnly = /^(?:apto?\.?|apartamento|bloco|bl\.?|casa|fundos|andar|sala|loja|cj\.?|conjunto|lt\.?|lote|qd\.?|quadra|próx\.?|proximo|ref\.?|referência|referencia)\b/i.test(line) && !hasNameAddrSep;
+
+        if (isComplementOnly && entries.length > 0) {
+          entries[entries.length - 1] += ', ' + line;
+          continue;
+        }
+
+        if (!isExplicitNumberedItem && !hasAddressCue && !hasNameAddrSep && entries.length > 0) {
+          const words = line.split(/\s+/).filter(Boolean);
+          if (words.length <= 4 && !/\d/.test(line)) {
+            entries[entries.length - 1] += ' (' + line + ')';
+            continue;
+          }
+        }
+
+        entries.push(line);
+      }
+
+      return entries;
+    }
+
+    function parseWhatsAppLine(line, fallbackIndex) {
+      let cleaned = String(line || '')
+        .replace(/[*_~`]+/g, ' ')
+        .replace(/^[\p{So}\p{Sk}\p{Sm}\p{Sc}•▪▸►◆★☆]+/gu, '')
+        .replace(/^\d{1,3}\s*[.)-]\s*/, '')
+        .replace(/^roteiro\b.*$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (/^(?:ve[ií]culo|bicicleta\s+el[eé]trica|bike\s+el[eé]trica|partida|ponto\s+de\s+partida|sa[ií]da|volta\s+pr[aá]\s+casa|volta\s+para\s+casa)\b/i.test(cleaned) && !/\b(?:rua|r\.|av|av\.|avenida|estrada|est\.|travessa|tv\.|alameda|al\.|rodovia|rod\.|praça|praca|pça)\b/i.test(cleaned)) {
+        return null;
+      }
+      if (!cleaned) return null;
+
+      let namePart = '';
+      let addrPart = cleaned;
+
+      const sepMatch = cleaned.match(/^([^–—|\n:]{2,45}?)\s*(?:[-–—|:]|->)\s*(.+)$/);
+      if (sepMatch && !/^\d/.test(sepMatch[1].trim())) {
+        const candidateName = formatTwoFirstNames(sepMatch[1]);
+        if (candidateName && !isInvalidClientName(candidateName)) {
+          namePart = candidateName;
+          addrPart = sepMatch[2].trim();
+        }
+      }
+      if (!namePart) namePart = `Cliente ${fallbackIndex}`;
+
+      let street = addrPart;
+      let number = 'S/N';
+      let city = state.lastCity || 'Barueri - SP';
+
+      const cityMatch = addrPart.match(/(?:\s*-\s*|\s+\/\s*)([A-Za-zÀ-ÿ\s]{2,35}(?:\s*[-\/]\s*[A-Za-z]{2})?)\s*$/);
+      if (cityMatch) {
+        const possibleCity = cityMatch[1].trim();
+        if (!/^(nº|num|numero|apto|ap|bl|bloco|casa|fundos|lt|qd)/i.test(possibleCity)) {
+          city = possibleCity
+            .replace(/\s*\/\s*([A-Za-z]{2})$/, ' - $1')
+            .replace(/\s*-\s*([A-Za-z]{2})$/, (_, uf) => ' - ' + uf.toUpperCase());
+          addrPart = addrPart.slice(0, cityMatch.index).trim();
+        }
+      }
+
+      const commaNumMatch = addrPart.match(/,\s*([0-9]+[A-Za-z0-9/-]*|s\/n|sn)\b/i);
+      const hashNumMatch = addrPart.match(/\b(?:nº|n\.|num(?:ero)?)\s*([0-9]+[A-Za-z0-9/-]*|s\/n|sn)\b/i);
+
+      if (commaNumMatch) {
+        number = commaNumMatch[1].toUpperCase() === 'SN' ? 'S/N' : commaNumMatch[1].trim();
+        street = addrPart.replace(commaNumMatch[0], '').replace(/,\s*$/, '').trim();
+      } else if (hashNumMatch) {
+        number = hashNumMatch[1].toUpperCase() === 'SN' ? 'S/N' : hashNumMatch[1].trim();
+        street = addrPart.replace(hashNumMatch[0], '').replace(/,\s*$/, '').trim();
+      } else {
+        street = addrPart.replace(/,\s*$/, '').trim();
+      }
+
+      if (!street) return null;
+      return { clientName: namePart, street, number, city };
+    }
+
+    async function importRawTextList(rawText) {
+      const entries = splitIntoDeliveryEntries(rawText);
+      let added = 0;
+      const seenKeys = new Set(
+        state.stops.map(s => `${(s.clientName || '').toLowerCase()}|${(s.street || '').toLowerCase()}|${(s.number || '').toLowerCase()}`)
+      );
+
+      for (let i = 0; i < entries.length; i++) {
+        const parsed = parseWhatsAppLine(entries[i], state.stops.length + added + 1);
+        if (!parsed) continue;
+
+        const dedupKey = `${parsed.clientName.toLowerCase()}|${parsed.street.toLowerCase()}|${parsed.number.toLowerCase()}`;
+        if (seenKeys.has(dedupKey)) {
+          continue;
+        }
+        seenKeys.add(dedupKey);
+
+        const coords = await geocodeAddress(parsed.street, parsed.number, parsed.city);
+        state.stops.push({
+          id: 'stop_' + Date.now() + '_' + added + '_' + Math.random().toString(36).slice(2, 6),
+          clientName: parsed.clientName, street: parsed.street, number: parsed.number, city: parsed.city,
+          lat: coords.lat, lng: coords.lng, status: 'pending'
+        });
+        added++;
+      }
+      return added;
+    }
+
+    async function importFromTextarea() {
+      const textarea = document.getElementById('whatsappTextarea');
+      const raw = (textarea ? textarea.value : '').trim();
+      if (!raw) { showBanner('Cole ou digite a lista do WhatsApp antes de importar.', 'error'); return; }
+      const added = await importRawTextList(raw);
+      if (added > 0) {
+        if (textarea) textarea.value = '';
+        toggleWhatsappBox(false);
+        optimizeRoute(false);
+        showBanner(`${added} entrega(s) importada(s) com sucesso!`, 'success');
+      } else {
+        showBanner('Não foi possível reconhecer endereços nas linhas informadas.', 'error');
+      }
+    }
+
+    function setStopStatus(stopId, newStatus) {
+      const idx = state.stops.findIndex(s => s.id === stopId);
+      if (idx === -1) return;
+      state.stops[idx].status = newStatus;
+      if (state.routeStarted) {
+        const nextPending = state.stops.find(s => s.status === 'pending');
+        state.currentStopId = nextPending ? nextPending.id : null;
+      }
+      saveState();
+      renderAll();
+    }
+
+    function moveStop(stopId, delta) {
+      const idx = state.stops.findIndex(s => s.id === stopId);
+      if (idx === -1) return;
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= state.stops.length) return;
+      const copy = [...state.stops];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(targetIdx, 0, item);
+      state.stops = copy;
+      saveState();
+      renderAll();
+    }
+
+    function deleteStop(stopId) {
+      state.stops = state.stops.filter(s => s.id !== stopId);
+      if (state.currentStopId === stopId) {
+        const next = state.stops.find(s => s.status === 'pending');
+        state.currentStopId = next ? next.id : null;
+      }
+      saveState();
+      renderAll();
+    }
+
+    function clearAllStops() {
+      state.stops = [];
+      state.routeStarted = false;
+      state.currentStopId = null;
+      saveState();
+      renderAll();
+      showBanner('Lista de entregas limpa.', 'info');
+    }
+
+    function startRoute() {
+      if (state.stops.length === 0) {
+        showBanner('Adicione entregas ou toque em "Exemplo SP" antes de iniciar.', 'error');
+        return;
+      }
+      optimizeRoute(false);
+      const firstPending = state.stops.find(s => s.status === 'pending') || state.stops[0];
+      state.routeStarted = true;
+      state.currentStopId = firstPending ? firstPending.id : null;
+      saveState();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function stopRoute() { state.routeStarted = false; saveState(); renderAll(); }
+    function finishExpedient() { state.routeStarted = false; state.currentStopId = null; saveState(); renderAll(); showBanner('Expediente finalizado! Bom descanso.', 'success'); }
+
+    function exportListJson() {
+      const payload = { app: 'RotaFácil Entregas', exportedAt: new Date().toISOString(), state };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rotafacil-entregas-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showBanner('Lista exportada (.json) com sucesso!', 'success');
+    }
+
+    function triggerImportJson() { document.getElementById('importJsonInput').click(); }
+
+    function handleImportJson(event) {
+      const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async () => {
+        const content = String(reader.result || '').trim();
         try {
-          const data = JSON.parse(e.target.result);
-          if (data.home) {
-            homeInput.value = data.home;
-            localStorage.setItem('rotafacil_home', data.home);
+          const parsed = JSON.parse(content);
+          const importedState = parsed && parsed.state ? parsed.state : parsed;
+          if (Array.isArray(importedState)) {
+            state.stops = importedState;
+          } else if (importedState && Array.isArray(importedState.stops)) {
+            state = {
+              ...state,
+              ...importedState,
+              origin: { ...state.origin, ...(importedState.origin || {}) },
+              home: { ...state.home, ...(importedState.home || {}) },
+              stops: importedState.stops
+            };
+          } else {
+            throw new Error('JSON sem lista de paradas');
           }
-          if (Array.isArray(data.stops)) {
-            stops = data.stops;
-            save();
+          saveState();
+          renderAll();
+          showBanner(`Backup "${file.name}" importado!`, 'success');
+        } catch (err) {
+          const added = await importRawTextList(content);
+          if (added > 0) {
+            optimizeRoute(false);
+            showBanner(`${added} entrega(s) importada(s) do arquivo "${file.name}"!`, 'success');
+          } else {
+            showBanner('Arquivo inválido para importação.', 'error');
           }
-        } catch {
-          alert('Arquivo JSON inválido.');
         }
+        event.target.value = '';
       };
       reader.readAsText(file);
     }
 
-    function render() {
-      const list = document.getElementById('stopsList');
-      document.getElementById('count').textContent = stops.length;
-      list.innerHTML = '';
-
-      stops.forEach((s, idx) => {
-        const div = document.createElement('div');
-        div.className = 'stop-item' + (s.done ? ' done' : '');
-        div.innerHTML = `
-          <div class="stop-header">
-            <span class="stop-title">#${idx + 1} • ${s.name}</span>
-            <button class="btn-secondary" style="flex:0 0 auto;padding:4px 10px;" onclick="toggleDone(${s.id})">${s.done ? '↩️' : '✅'}</button>
-          </div>
-          <div class="stop-addr">${s.address}</div>
-          <div class="row">
-            <button class="btn-waze" onclick="openNav('waze', '${s.address.replace(/'/g, "\\'")}')">Waze</button>
-            <button class="btn-maps" onclick="openNav('maps', '${s.address.replace(/'/g, "\\'")}')">Google Maps</button>
-          </div>
-        `;
-        list.appendChild(div);
+    async function copyListSummary() {
+      const veh = VEHICLES[state.vehicle] || VEHICLES.ebike32;
+      const metrics = computeRouteMetrics();
+      const lines = [
+        `*ROTAFÁCIL ENTREGAS* (${veh.short})`,
+        `Paradas: ${metrics.totalStops} | Distância: ${metrics.totalKm.toFixed(1).replace('.', ',')} km | Tempo est.: ${formatHoursOrMinutesLabel(metrics.totalMinutes)}`,
+        `Partida: ${formatAddressText(state.origin.street, state.origin.number, state.origin.city)}`,
+        ''
+      ];
+      state.stops.forEach((s, idx) => {
+        const icon = s.status === 'delivered' ? '✅' : s.status === 'failed' ? '⚠️' : '📍';
+        lines.push(`${idx + 1}. ${icon} *${s.clientName}* — ${formatAddressText(s.street, s.number, s.city)}`);
       });
-
-      if (returnCheck.checked && homeInput.value.trim() && stops.length > 0) {
-        const homeDiv = document.createElement('div');
-        homeDiv.className = 'stop-item';
-        homeDiv.style.borderColor = '#10b981';
-        homeDiv.innerHTML = `
-          <div class="stop-header"><span class="stop-title">🏠 Retorno para Casa</span></div>
-          <div class="stop-addr">${homeInput.value}</div>
-          <div class="row">
-            <button class="btn-waze" onclick="openNav('waze', '${homeInput.value.replace(/'/g, "\\'")}')">Waze</button>
-            <button class="btn-maps" onclick="openNav('maps', '${homeInput.value.replace(/'/g, "\\'")}')">Google Maps</button>
-          </div>
-        `;
-        list.appendChild(homeDiv);
+      if (state.home.enabled) {
+        lines.push('');
+        lines.push(`🏠 *Volta para Casa:* ${formatAddressText(state.home.street, state.home.number, state.home.city)}`);
+      }
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        showBanner('Lista copiada para a área de transferência!', 'success');
+      } catch (e) {
+        showBanner('Não foi possível copiar automaticamente neste navegador.', 'error');
       }
     }
 
-    returnCheck.addEventListener('change', render);
-    render();
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    function loadExampleSP() {
+      state.vehicle = 'ebike32';
+      state.lastCity = 'Barueri - SP';
+      state.origin = { street: 'Alameda Araguaia', number: '3023', city: 'Barueri - SP', lat: -23.5015, lng: -46.8496 };
+      state.home = { enabled: true, street: 'Rua Deputado Emílio Carlos', number: '210', city: 'Barueri - SP', lat: -23.5122, lng: -46.8764 };
+      state.stops = [
+        { id: 'ex_1', clientName: 'Ana Paula',    street: 'Av. Rui Barbosa',             number: '420',  city: 'Carapicuíba - SP', lat: -23.5228, lng: -46.8355, status: 'pending' },
+        { id: 'ex_2', clientName: 'Carlos Silva', street: 'Estrada da Aldeinha',         number: '1150', city: 'Barueri - SP',     lat: -23.5290, lng: -46.8610, status: 'pending' },
+        { id: 'ex_3', clientName: 'Mariana Souza',street: 'Rua Santa Terezinha',         number: '88',   city: 'Jandira - SP',     lat: -23.5276, lng: -46.9022, status: 'pending' },
+        { id: 'ex_4', clientName: 'Lucas Rocha',  street: 'Av. Antônio Carlos Costa',    number: '560',  city: 'Jandira - SP',     lat: -23.5320, lng: -46.8950, status: 'pending' },
+        { id: 'ex_5', clientName: 'Fernanda Lima',street: 'Av. Henriqueta Mendes Guerra', number: '940',  city: 'Barueri - SP',     lat: -23.5150, lng: -46.8680, status: 'pending' }
+      ];
+      state.routeStarted = false;
+      state.currentStopId = null;
+      optimizeRoute(false);
+      showBanner('Exemplo SP carregado (partindo de Alameda Araguaia, 3023 - Barueri/SP)!', 'success');
     }
+
+    function toggleMap() { state.mapVisible = !state.mapVisible; saveState(); renderMapSection(); }
+
+    function renderMapSection() {
+      const container = document.getElementById('mapContainer');
+      const label = document.getElementById('toggleMapLabel');
+      const leafletEl = document.getElementById('leafletMap');
+      const fallbackEl = document.getElementById('offlineMapFallback');
+
+      if (!state.mapVisible) { container.classList.add('hidden'); label.textContent = 'Mostrar mapa'; return; }
+      container.classList.remove('hidden');
+      label.textContent = 'Ocultar mapa';
+
+      if (typeof L === 'undefined') { leafletEl.classList.add('hidden'); fallbackEl.classList.remove('hidden'); return; }
+      leafletEl.classList.remove('hidden');
+      fallbackEl.classList.add('hidden');
+
+      if (!map) {
+        map = L.map('leafletMap', { zoomControl: true }).setView([-23.515, -46.865], 12);
+        const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' });
+        tileLayer.on('tileerror', () => {});
+        tileLayer.addTo(map);
+        mapLayers = L.layerGroup().addTo(map);
+      }
+
+      mapLayers.clearLayers();
+      const bounds = [];
+      const routeCoords = [];
+
+      if (typeof state.origin.lat === 'number' && typeof state.origin.lng === 'number') {
+        const pt = [state.origin.lat, state.origin.lng];
+        bounds.push(pt);
+        routeCoords.push(pt);
+        L.circleMarker(pt, { radius: 8, color: '#0284c7', fillColor: '#38bdf8', fillOpacity: 0.9 })
+          .bindPopup(`<b>Partida</b><br>${formatAddressText(state.origin.street, state.origin.number, state.origin.city)}`)
+          .addTo(mapLayers);
+      }
+
+      state.stops.forEach((s, idx) => {
+        if (typeof s.lat !== 'number' || typeof s.lng !== 'number') return;
+        const pt = [s.lat, s.lng];
+        bounds.push(pt);
+        if (s.status !== 'delivered') routeCoords.push(pt);
+        const isCurrent = state.routeStarted && s.id === state.currentStopId;
+        const color = s.status === 'delivered' ? '#10b981' : isCurrent ? '#f59e0b' : '#3b82f6';
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="${isCurrent ? 'pulse-pin' : ''}" style="background:${color};color:#fff;width:26px;height:26px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;border:2px solid #fff;">${idx + 1}</div>`,
+          iconSize: [26, 26], iconAnchor: [13, 13]
+        });
+        L.marker(pt, { icon }).bindPopup(`<b>${idx + 1}. ${s.clientName}</b><br>${formatAddressText(s.street, s.number, s.city)}`).addTo(mapLayers);
+      });
+
+      if (state.home.enabled && typeof state.home.lat === 'number' && typeof state.home.lng === 'number') {
+        const homePt = [state.home.lat, state.home.lng];
+        bounds.push(homePt);
+        L.circleMarker(homePt, { radius: 8, color: '#059669', fillColor: '#34d399', fillOpacity: 0.95 })
+          .bindPopup(`<b>Volta para Casa</b><br>${formatAddressText(state.home.street, state.home.number, state.home.city)}`)
+          .addTo(mapLayers);
+        if (routeCoords.length > 0) {
+          L.polyline([routeCoords[routeCoords.length - 1], homePt], { color: '#10b981', weight: 3, dashArray: '6, 6' }).addTo(mapLayers);
+        }
+      }
+
+      if (routeCoords.length > 1) L.polyline(routeCoords, { color: '#38bdf8', weight: 4 }).addTo(mapLayers);
+      if (bounds.length > 0) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
+      setTimeout(() => map && map.invalidateSize(), 120);
+    }
+
+    function renderActiveRoutePanel() {
+      const panel = document.getElementById('activeRoutePanel');
+      const content = document.getElementById('activeRouteContent');
+      const badge = document.getElementById('activeRouteBadge');
+      const bottomBar = document.getElementById('bottomStartBar');
+
+      if (!state.routeStarted) { panel.classList.add('hidden'); bottomBar.classList.remove('hidden'); return; }
+      bottomBar.classList.add('hidden');
+      panel.classList.remove('hidden');
+
+      const pendingStops = state.stops.filter(s => s.status === 'pending');
+      const current = pendingStops.find(s => s.id === state.currentStopId) || pendingStops[0] || null;
+
+      if (!current) {
+        badge.textContent = 'Entregas Concluídas';
+        if (state.home.enabled) {
+          const homeAddr = formatAddressText(state.home.street, state.home.number, state.home.city);
+          content.innerHTML = `
+            <div>
+              <p class="text-base font-bold text-emerald-300">Todas as entregas concluídas! Volta para Casa</p>
+              <p class="text-sm text-slate-200 mt-1">${homeAddr}</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <a href="${buildWazeUrl(homeAddr, state.home.lat, state.home.lng)}" target="_blank" rel="noopener noreferrer" class="text-center py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white">Abrir Waze</a>
+              <a href="${buildGoogleMapsUrl(homeAddr)}" target="_blank" rel="noopener noreferrer" class="text-center py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Abrir Maps</a>
+            </div>
+            <button type="button" onclick="finishExpedient()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer">Finalizar Expediente</button>
+          `;
+        } else {
+          content.innerHTML = `
+            <div>
+              <p class="text-base font-bold text-emerald-300">Todas as entregas foram concluídas!</p>
+              <p class="text-xs text-slate-300 mt-1">Você concluiu todas as paradas do roteiro.</p>
+            </div>
+            <button type="button" onclick="finishExpedient()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer">Finalizar Expediente</button>
+          `;
+        }
+        return;
+      }
+
+      state.currentStopId = current.id;
+      const doneCount = state.stops.filter(s => s.status === 'delivered').length;
+      const totalCount = state.stops.length;
+      const stepNumber = Math.min(totalCount, doneCount + 1);
+      const addrText = formatAddressText(current.street, current.number, current.city);
+      const legText = typeof current._legKm === 'number' ? `~${current._legKm.toFixed(1).replace('.', ',')} km do trecho` : '';
+      badge.textContent = `Parada ${stepNumber} de ${totalCount} • ${pendingStops.length} restante(s)`;
+
+      content.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xl font-extrabold text-white">${current.clientName}</h3>
+            <span class="text-xs font-semibold text-emerald-300">${legText}</span>
+          </div>
+          <p class="text-sm text-slate-200 mt-1">${addrText}</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <a href="${buildWazeUrl(addrText, current.lat, current.lng)}" target="_blank" rel="noopener noreferrer" class="text-center py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition">Abrir no Waze</a>
+          <a href="${buildGoogleMapsUrl(addrText)}" target="_blank" rel="noopener noreferrer" class="text-center py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition">Abrir no Maps</a>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="setStopStatus('${current.id}', 'delivered')" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition cursor-pointer">Entregue ✓</button>
+          <button type="button" onclick="setStopStatus('${current.id}', 'failed')" class="py-2.5 px-3 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-xs font-bold text-white transition cursor-pointer">Não atendido ✕</button>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const veh = VEHICLES[state.vehicle] || VEHICLES.ebike32;
+      document.querySelectorAll('.vehicle-btn').forEach(btn => {
+        const active = btn.dataset.vehicle === state.vehicle;
+        btn.className = 'vehicle-btn flex flex-col items-start p-2.5 rounded-xl border text-left transition cursor-pointer ' + (
+          active ? 'bg-emerald-600/20 border-emerald-400 text-white shadow-sm' : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
+        );
+      });
+      document.getElementById('vehicleSpeedInfo').textContent = `Média urbana ~${veh.speedKmh} km/h`;
+      document.getElementById('kpiVehicleSub').textContent = veh.short;
+
+      const metrics = computeRouteMetrics();
+      document.getElementById('kpiStops').textContent = String(metrics.totalStops);
+      document.getElementById('kpiPendingSub').textContent = `${metrics.pendingCount} pendente(s)`;
+      document.getElementById('kpiDistance').textContent = `${metrics.totalKm.toFixed(1).replace('.', ',')} km`;
+      function formatHoursOrMinutesLabel(totalMins) {
+        const mins = Math.max(0, Math.round(Number(totalMins) || 0));
+        if (mins < 60) {
+          return `${mins} min`;
+        }
+        const h = Math.floor(mins / 60);
+        const remMins = mins % 60;
+        return remMins === 0 ? `${h}h` : `${h}h ${String(remMins).padStart(2, '0')}min`;
+      }
+      document.getElementById('kpiTime').textContent = formatHoursOrMinutesLabel(metrics.totalMinutes);
+
+      document.getElementById('originDisplay').textContent = `Partida: ${formatAddressText(state.origin.street, state.origin.number, state.origin.city)}`;
+
+      const homeCheckbox = document.getElementById('homeEnabled');
+      const homeFields = document.getElementById('homeFields');
+      const homeDisplay = document.getElementById('homeDisplay');
+      homeCheckbox.checked = !!state.home.enabled;
+      homeFields.classList.toggle('opacity-50', !state.home.enabled);
+      homeDisplay.textContent = state.home.enabled ? `Casa: ${formatAddressText(state.home.street, state.home.number, state.home.city)}` : 'Volta para casa desativada';
+
+      if (!document.getElementById('stopCity').value && state.lastCity) document.getElementById('stopCity').value = state.lastCity;
+
+      renderActiveRoutePanel();
+
+      const stopsList = document.getElementById('stopsList');
+      if (state.stops.length === 0) {
+        stopsList.innerHTML = `<div class="text-center py-8 px-4 rounded-xl border border-dashed border-slate-800 text-slate-400 text-xs">Nenhuma entrega na lista ainda. Adicione acima, use <b>Colar Lista WhatsApp</b> ou toque em <b>Exemplo SP</b>.</div>`;
+      } else {
+        stopsList.innerHTML = state.stops.map((s, idx) => {
+          const addr = formatAddressText(s.street, s.number, s.city);
+          const isCurrent = state.routeStarted && s.id === state.currentStopId;
+          const statusBadge = s.status === 'delivered'
+            ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Entregue</span>'
+            : s.status === 'failed'
+              ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300">Não atendido</span>'
+              : '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">Pendente</span>';
+
+          return `
+            <div class="rounded-xl border p-3 space-y-2.5 ${isCurrent ? 'bg-slate-900 border-amber-400/70' : 'bg-slate-950/70 border-slate-800'}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-800 text-xs font-bold text-white">${idx + 1}</span>
+                    <span class="text-sm font-bold text-white truncate">${s.clientName}</span>
+                    ${statusBadge}
+                  </div>
+                  <p class="text-xs text-slate-300 mt-1 break-words">${addr}</p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="moveStop('${s.id}', -1)" title="Subir" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer">↑</button>
+                  <button type="button" onclick="moveStop('${s.id}', 1)" title="Descer" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer">↓</button>
+                  <button type="button" onclick="deleteStop('${s.id}')" title="Remover" class="px-2 py-1 rounded bg-rose-950/70 hover:bg-rose-900 text-xs text-rose-300 cursor-pointer">✕</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <a href="${buildWazeUrl(addr, s.lat, s.lng)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 text-sky-300 border border-sky-500/30 text-xs font-semibold">Waze</a>
+                <a href="${buildGoogleMapsUrl(addr)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-300 border border-indigo-500/30 text-xs font-semibold">Maps</a>
+                <button type="button" onclick="setStopStatus('${s.id}', 'delivered')" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/30 text-xs font-semibold cursor-pointer">Entregue</button>
+                <button type="button" onclick="setStopStatus('${s.id}', 'failed')" class="px-3 py-1.5 rounded-lg bg-rose-600/15 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 text-xs font-semibold cursor-pointer">Falhou</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const homeCard = document.getElementById('homeReturnCard');
+      if (state.home.enabled) {
+        const homeAddr = formatAddressText(state.home.street, state.home.number, state.home.city);
+        homeCard.className = 'mt-3 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3 space-y-2';
+        homeCard.classList.remove('hidden');
+        homeCard.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">Destino Final • Volta para Casa</span>
+          </div>
+          <p class="text-sm font-semibold text-white">${homeAddr}</p>
+          <div class="flex items-center gap-2 pt-1">
+            <a href="${buildWazeUrl(homeAddr, state.home.lat, state.home.lng)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-sky-600/25 hover:bg-sky-600/40 text-sky-200 border border-sky-500/35 text-xs font-semibold">Waze</a>
+            <a href="${buildGoogleMapsUrl(homeAddr)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/35 text-xs font-semibold">Maps</a>
+          </div>
+        `;
+      } else {
+        homeCard.classList.add('hidden');
+      }
+
+      renderMapSection();
+    }
+
+    let subState = {
+      account: '',
+      trialStartedAt: null,
+      paidUntil: null,
+      licenseKey: ''
+    };
+
+    function loadSubState() {
+      const now = Date.now();
+      try {
+        const raw = localStorage.getItem(SUB_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          subState = { ...subState, ...parsed };
+        }
+      } catch (e) {}
+      if (!subState.trialStartedAt) {
+        subState.trialStartedAt = now;
+        saveSubState();
+      }
+    }
+
+    function saveSubState() {
+      try { localStorage.setItem(SUB_STORAGE_KEY, JSON.stringify(subState)); } catch (e) {}
+    }
+
+    function getSubscriptionInfo() {
+      const now = Date.now();
+      const dayMs = 24 * 60 * 60 * 1000;
+      if (subState.paidUntil && subState.paidUntil > now) {
+        const daysLeft = Math.max(1, Math.ceil((subState.paidUntil - now) / dayMs));
+        return { allowed: true, mode: 'active', daysLeft, label: `Ativo (${daysLeft}d)` };
+      }
+      const trialEnd = (subState.trialStartedAt || now) + BILLING_CONFIG.trialDays * dayMs;
+      if (trialEnd > now) {
+        const daysLeft = Math.max(1, Math.ceil((trialEnd - now) / dayMs));
+        return { allowed: true, mode: 'trial', daysLeft, label: `Teste: ${daysLeft}d grátis` };
+      }
+      return { allowed: false, mode: 'expired', daysLeft: 0, label: 'Assinar R$ 9,90' };
+    }
+
+    function updateSubscriptionUI() {
+      const info = getSubscriptionInfo();
+      const pill = document.getElementById('subStatusPill');
+      const pillText = document.getElementById('subStatusPillText');
+      const modal = document.getElementById('subscriptionModal');
+      const closeBtn = document.getElementById('btnCloseSubModal');
+      const titleEl = document.getElementById('subModalTitle');
+      const subEl = document.getElementById('subModalSubtitle');
+      const accInput = document.getElementById('subAccountInput');
+
+      if (accInput && subState.account && !accInput.value) {
+        accInput.value = subState.account;
+      }
+
+      if (pill && pillText) {
+        pillText.textContent = info.label;
+        if (info.mode === 'expired') {
+          pill.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition cursor-pointer';
+        } else {
+          pill.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer';
+        }
+      }
+
+      if (!info.allowed && modal) {
+        modal.classList.remove('hidden');
+        if (closeBtn) closeBtn.classList.add('hidden');
+        if (titleEl) titleEl.textContent = 'Seu teste de 7 dias terminou';
+        if (subEl) subEl.innerHTML = 'Continue com <b>tudo liberado</b> por apenas <b>R$ 9,90/mês</b>.';
+      } else if (closeBtn) {
+        closeBtn.classList.remove('hidden');
+      }
+    }
+
+    function openSubscriptionModal() {
+      const info = getSubscriptionInfo();
+      const modal = document.getElementById('subscriptionModal');
+      const titleEl = document.getElementById('subModalTitle');
+      const subEl = document.getElementById('subModalSubtitle');
+      if (info.mode === 'active') {
+        titleEl.textContent = 'Assinatura Ativa • Tudo Liberado';
+        subEl.innerHTML = `Seu acesso mensal está ativo (${info.daysLeft} dia(s) restantes). Valor: <b>R$ 9,90/mês</b>.`;
+      } else if (info.mode === 'trial') {
+        titleEl.textContent = `Teste Grátis (${info.daysLeft} dia(s) restantes)`;
+        subEl.innerHTML = 'Todos os recursos estão liberados. Assine por <b>R$ 9,90/mês</b> para não interromper.';
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeSubscriptionModal() {
+      const info = getSubscriptionInfo();
+      if (!info.allowed) return;
+      document.getElementById('subscriptionModal').classList.add('hidden');
+    }
+
+    function normalizeAccountIdentifier(raw) {
+      const val = String(raw || '').trim();
+      if (!val) return { ok: false, reason: 'empty' };
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+      if (emailRegex.test(val)) {
+        return { ok: true, type: 'email', value: val.toLowerCase() };
+      }
+      const digits = val.replace(/\D/g, '');
+      if (digits.length >= 10 && digits.length <= 13) {
+        return { ok: true, type: 'whatsapp', value: digits };
+      }
+      return { ok: false, reason: 'format' };
+    }
+
+    function startCheckoutPix() {
+      const rawInput = (document.getElementById('subAccountInput').value || '').trim();
+      const check = normalizeAccountIdentifier(rawInput);
+      if (!check.ok) {
+        showBanner('Digite um e-mail válido (ex.: nome@email.com) ou WhatsApp com DDD (ex.: 11999999999).', 'error');
+        document.getElementById('subAccountInput').focus();
+        return;
+      }
+      const account = check.value;
+      subState.account = account;
+      saveSubState();
+
+      if (BILLING_CONFIG.checkoutUrl) {
+        const sep = BILLING_CONFIG.checkoutUrl.includes('?') ? '&' : '?';
+        window.open(`${BILLING_CONFIG.checkoutUrl}${sep}account=${encodeURIComponent(account)}`, '_blank', 'noopener,noreferrer');
+      } else {
+        showBanner('Configure BILLING_CONFIG.checkoutUrl com seu link de pagamento Pix/Mercado Pago de R$ 9,90.', 'info');
+      }
+    }
+
+    async function checkRemoteSubscriptionStatus() {
+      const rawAccount = (document.getElementById('subAccountInput').value || subState.account || '').trim();
+      const check = normalizeAccountIdentifier(rawAccount);
+      if (!check.ok) {
+        showBanner('Informe um e-mail válido ou WhatsApp com DDD usado no pagamento.', 'error');
+        document.getElementById('subAccountInput').focus();
+        return;
+      }
+      const account = check.value;
+      subState.account = account;
+      saveSubState();
+
+      if (!BILLING_CONFIG.verifyEndpoint) {
+        showBanner('Configure BILLING_CONFIG.verifyEndpoint (Supabase/API) ou use um código de ativação abaixo.', 'info');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${BILLING_CONFIG.verifyEndpoint}?account=${encodeURIComponent(account)}`);
+        if (!res.ok) throw new Error('Falha na consulta');
+        const data = await res.json();
+        if (data && data.active && data.validUntil) {
+          subState.paidUntil = new Date(data.validUntil).getTime();
+          saveSubState();
+          updateSubscriptionUI();
+          closeSubscriptionModal();
+          showBanner('Assinatura mensal de R$ 9,90 confirmada! Tudo liberado.', 'success');
+        } else {
+          showBanner('Pagamento ainda não identificado para este WhatsApp/e-mail.', 'error');
+        }
+      } catch (e) {
+        showBanner('Não foi possível consultar o servidor agora. Verifique sua conexão.', 'error');
+      }
+    }
+
+    function activateWithKey() {
+      const rawKey = (document.getElementById('subLicenseKey').value || '').trim().toUpperCase();
+      // Formato de exemplo para ativação manual/suporte: RF-30D-XXXX (mínimo 10 caracteres)
+      if (!/^RF-[A-Z0-9]{2,6}-[A-Z0-9]{4,10}$/.test(rawKey)) {
+        showBanner('Código inválido. Use o formato RF-XXXX-XXXX.', 'error');
+        return;
+      }
+      const account = (document.getElementById('subAccountInput').value || '').trim();
+      if (account) subState.account = account;
+      subState.licenseKey = rawKey;
+      subState.paidUntil = Date.now() + 30 * 24 * 60 * 60 * 1000;
+      saveSubState();
+      updateSubscriptionUI();
+      closeSubscriptionModal();
+      showBanner('Assinatura ativada por 30 dias! Tudo liberado.', 'success');
+    }
+
+    loadSubState();
+    loadState();
+    renderAll();
+    updateSubscriptionUI();
   </script>
+
+  <!-- Modal / Tela de Assinatura (7 dias grátis + R$ 9,90/mês Tudo Liberado) -->
+  <div id="subscriptionModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="subModalBadge" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            Plano Completo • Tudo Liberado
+          </span>
+          <h2 id="subModalTitle" class="text-xl font-extrabold text-white mt-1.5">RotaFácil Entregas Pro</h2>
+          <p id="subModalSubtitle" class="text-xs text-slate-300 mt-0.5">7 dias grátis com tudo liberado. Depois apenas <b>R$ 9,90/mês</b>.</p>
+        </div>
+        <button id="btnCloseSubModal" type="button" onclick="closeSubscriptionModal()" class="text-slate-400 hover:text-white text-sm px-2 py-1 rounded-lg bg-slate-800 cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+        <div class="flex items-baseline justify-between">
+          <span class="text-sm font-bold text-white">Assinatura Mensal</span>
+          <div class="text-right">
+            <span class="text-2xl font-extrabold text-emerald-400">R$ 9,90</span>
+            <span class="text-xs text-slate-400">/mês</span>
+          </div>
+        </div>
+        <ul class="text-xs text-slate-300 space-y-1.5 pt-1 border-t border-slate-800/80">
+          <li>✓ Importação ilimitada de listas do WhatsApp</li>
+          <li>✓ Otimização automática (última entrega perto de casa)</li>
+          <li>✓ Estimativa de tempo em horas por veículo (Bike Elétrica 32 km/h, Moto, Carro)</li>
+          <li>✓ Integração direta com Waze, Google Maps e funcionamento offline</li>
+        </ul>
+      </div>
+
+      <div class="space-y-2">
+        <label for="subAccountInput" class="block text-xs font-medium text-slate-300">Seu WhatsApp ou E-mail (identificador da assinatura)</label>
+        <input id="subAccountInput" type="text" placeholder="Ex.: (11) 99999-9999 ou seu@email.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+      </div>
+
+      <div class="grid grid-cols-1 gap-2">
+        <button type="button" onclick="startCheckoutPix()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition cursor-pointer">
+          Assinar por R$ 9,90/mês (Pix / Cartão)
+        </button>
+        <button type="button" onclick="checkRemoteSubscriptionStatus()" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition cursor-pointer">
+          Já paguei • Verificar Liberação
+        </button>
+      </div>
+
+      <div class="pt-2 border-t border-slate-800 space-y-2">
+        <label for="subLicenseKey" class="block text-[11px] text-slate-400">Tem um código de ativação mensal?</label>
+        <div class="flex gap-2">
+          <input id="subLicenseKey" type="text" placeholder="Ex.: RF-2026-XXXX" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 uppercase focus:outline-none focus:border-sky-500" />
+          <button type="button" onclick="activateWithKey()" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white cursor-pointer">
+            Ativar
+          </button>
+        </div>
+      </div>
+
+      <p id="subModalFooterNote" class="text-[11px] text-slate-400 text-center">
+        Durante o teste grátis de 7 dias todos os recursos estão liberados.
+      </p>
+    </div>
+  </div>
 </body>
 </html>
